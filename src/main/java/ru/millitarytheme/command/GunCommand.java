@@ -23,7 +23,6 @@ import java.util.Map;
 
 public class GunCommand implements CommandExecutor, TabCompleter {
 
-    /** Название (нижний регистр) -> цена. */
     private static final Map<String, Double> PRICES = new LinkedHashMap<>();
 
     static {
@@ -67,6 +66,11 @@ public class GunCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (player.getInventory().firstEmpty() == -1) {
+            player.sendMessage("§cВ инвентаре нет свободного слота.");
+            return true;
+        }
+
         if (!EconomyManager.canAfford(player, price)) {
             player.sendMessage("§cНедостаточно средств. Нужно: §e" + price
                     + "§c, у вас: §e" + EconomyManager.getBalance(player));
@@ -79,7 +83,6 @@ public class GunCommand implements CommandExecutor, TabCompleter {
         }
 
         giveWeapon(player, name);
-
         player.sendMessage("§aКуплено: §e" + name + " §aза §e" + price);
         return true;
     }
@@ -105,7 +108,6 @@ public class GunCommand implements CommandExecutor, TabCompleter {
 
         String prefix = args[0].toLowerCase(Locale.ROOT);
         List<String> result = new ArrayList<>();
-
         for (String key : PRICES.keySet()) {
             if (key.startsWith(prefix)) {
                 result.add(key);
