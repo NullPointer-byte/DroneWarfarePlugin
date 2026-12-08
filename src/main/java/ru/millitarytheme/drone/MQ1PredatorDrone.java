@@ -49,12 +49,14 @@ public final class MQ1PredatorDrone implements ManagedDrone {
     public void spawn() {
         Bukkit.getRegionScheduler().execute(plugin, spawnLocation, () -> {
             if (destroyed || !pilot.isOnline() || pilot.isDead()) {
+                ru.millitarytheme.EconomyManager.deposit(pilot, 45000.0);
                 if (manager != null) manager.unregister(pilot);
                 return;
             }
 
             World world = spawnLocation.getWorld();
             if (world == null) {
+                ru.millitarytheme.EconomyManager.deposit(pilot, 45000.0);
                 if (manager != null) manager.unregister(pilot);
                 return;
             }
