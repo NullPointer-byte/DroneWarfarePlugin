@@ -1,129 +1,100 @@
 package ru.millitarytheme.drone;
 
+import org.bukkit.Location;
+import org.bukkit.entity.Player;
+import ru.millitarytheme.MillitaryTheme;
+
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
-import org.bukkit.entity.Player;
-import org.bukkit.plugin.java.JavaPlugin;
-import ru.millitarytheme.MillitaryTheme;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class DroneManager {
 
     private final MillitaryTheme plugin;
-
-    private final Map<UUID, Drone> drones = new HashMap<>();
-
-    private final Map<UUID, FpvDrone> fpvDrones = new HashMap<>();
+    private final Map<UUID, ManagedDrone> drones = new ConcurrentHashMap<>();
 
     public DroneManager(MillitaryTheme plugin) {
         this.plugin = plugin;
     }
 
     public Drone launch(Player player) {
-
-        if (hasDrone(player)) {
+        Drone drone = new Drone(plugin, this, player);
+        if (drones.putIfAbsent(player.getUniqueId(), drone) != null) {
             return null;
         }
-
-        Drone drone = new Drone(
-                plugin,
-                this,
-                player
-        );
-
-        drones.put(
-                player.getUniqueId(),
-                drone
-        );
-
         drone.spawn();
-
         return drone;
     }
 
     public FpvDrone launchFpv(Player player) {
-
-    if (hasDrone(player)) {
-        return null;
+        FpvDrone drone = new FpvDrone(plugin, this, player);
+        if (drones.putIfAbsent(player.getUniqueId(), drone) != null) {
+            return null;
+        }
+        drone.spawn();
+        return drone;
     }
 
-    FpvDrone drone =
-            new FpvDrone(
-                    plugin,
-                    this,
-                    player
-            );
-
-    fpvDrones.put(
-            player.getUniqueId(),
-            drone
-    );
-
-    drone.spawn();
-
-    return drone;
-}
-
-    public void remove(Player player) {
-        remove(player.getUniqueId());
+    public MQ1PredatorDrone launchPredator(Player player) {
+        Location location = player.getLocation().clone().add(0, 5, 0);
+        MQ1PredatorDrone predator = new MQ1PredatorDrone(player, location, plugin, this);
+        if (drones.putIfAbsent(player.getUniqueId(), predator) != null) {
+            return null;
+        }
+        predator.spawn();
+        return predator;
     }
 
-    public void remove(UUID playerId) {
+    public void destroy(Player player, boolean returnPilot) {
+        destroy(player.getUniqueId(), returnPilot);
+    }
 
-        Drone drone =
-                drones.remove(playerId);
-
+    public void destroy(UUID playerId, boolean returnPilot) {
+        ManagedDrone drone = drones.remove(playerId);
         if (drone != null) {
-            drone.destroy();
+            drone.destroy(returnPilot);
         }
     }
 
-    /*
-     * Удаляет дрон из менеджера,
-     * но не вызывает destroy() повторно.
-     */
+    public void remove(Player player) {
+        destroy(player.getUniqueId(), true);
+    }
+
+    public void remove(UUID playerId) {
+        destroy(playerId, true);
+    }
+
     public void unregister(Player player) {
-
-    UUID uuid =
-            player.getUniqueId();
-
-    drones.remove(uuid);
-    fpvDrones.remove(uuid);
-}
+        drones.remove(player.getUniqueId());
+    }
 
     public void unregister(UUID playerId) {
         drones.remove(playerId);
     }
 
-    public Drone getDrone(Player player) {
-        return drones.get(
-                player.getUniqueId()
-        );
+    public ManagedDrone getDrone(Player player) {
+        return drones.get(player.getUniqueId());
+    }
+
+    public MQ1PredatorDrone getPredator(Player player) {
+        ManagedDrone drone = drones.get(player.getUniqueId());
+        return (drone instanceof MQ1PredatorDrone predator) ? predator : null;
     }
 
     public boolean hasDrone(Player player) {
+        return drones.containsKey(player.getUniqueId());
+    }
 
-    UUID uuid =
-            player.getUniqueId();
-
-    return drones.containsKey(uuid)
-            || fpvDrones.containsKey(uuid);
-}
-
-    public Collection<Drone> getDrones() {
+    public Collection<ManagedDrone> getDrones() {
         return drones.values();
     }
 
     public void shutdown() {
-
-        for (Drone drone :
-                drones.values()) {
-
-            drone.destroy();
+        for (ManagedDrone drone : List.copyOf(drones.values())) {
+            drone.destroy(false);
         }
-
         drones.clear();
     }
 }
