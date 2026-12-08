@@ -53,12 +53,14 @@ public final class FpvDrone implements ManagedDrone {
         Bukkit.getRegionScheduler().execute(plugin, spawnLocation, () -> {
             if (destroyed || !pilot.isOnline() || pilot.isDead()) {
                 manager.unregister(pilot);
+                ru.millitarytheme.EconomyManager.deposit(pilot, 10000.0);
                 return;
             }
 
             World world = spawnLocation.getWorld();
             if (world == null) {
                 manager.unregister(pilot);
+                ru.millitarytheme.EconomyManager.deposit(pilot, 10000.0);
                 return;
             }
 
@@ -171,9 +173,16 @@ public final class FpvDrone implements ManagedDrone {
     }
 
     private void syncDisplay(Location location, float yaw, float pitch) {
-        if (droneDisplay == null || !droneDisplay.isValid()) return;
-        droneDisplay.teleportAsync(location);
-        droneDisplay.setRotation(yaw, pitch);
+        ItemDisplay dRef = droneDisplay;
+        if (dRef == null || !plugin.isEnabled()) return;
+        Location target = location.clone();
+        target.setYaw(yaw);
+        target.setPitch(pitch);
+        dRef.getScheduler().execute(plugin, () -> {
+            if (dRef.isValid()) {
+                dRef.teleportAsync(target);
+            }
+        }, null, 1L);
     }
 
     private Vector getDirection(float yaw, float pitch) {
@@ -234,7 +243,7 @@ public final class FpvDrone implements ManagedDrone {
             if (ProtectHook.canExplode(location, pilot)) {
                 world.createExplosion(location, EXPLOSION_POWER, false, false, pilot);
             }
-            ExplosionUtil.makeCrater(plugin, location, 4, 2, "#FpvDrone", pilot, pilot);
+            ExplosionUtil.makeCrater(plugin, location, 4, 2, "#FpvDrone", pilot, null);
         });
 
         if (shouldReturn) {
