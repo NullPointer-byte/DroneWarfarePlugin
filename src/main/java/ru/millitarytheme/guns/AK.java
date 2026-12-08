@@ -3,6 +3,7 @@ package ru.millitarytheme.guns;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -18,21 +19,24 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.Vector;
 
-import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class AK implements Listener {
 
     private static final double BULLET_SPEED = 4.5;
     private static final double DAMAGE = 4.0;
     private static final long FIRE_INTERVAL = 4L;
+    private static final long MIN_SHOT_MS = FIRE_INTERVAL * 50L - 10L;
     private static final double SPREAD = 0.02;
 
     private final NamespacedKey akKey;
     private final NamespacedKey modelKey;
     private final JavaPlugin plugin;
-    private final Set<UUID> firing = new HashSet<>();
+    private final Set<UUID> firing = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Long> lastShotMs = new ConcurrentHashMap<>();
 
     public AK(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -76,7 +80,6 @@ public class AK implements Listener {
         UUID id = player.getUniqueId();
         if (!firing.add(id)) return;
 
-        // Folia-совместимый планировщик
         player.getScheduler().runAtFixedRate(plugin, task -> {
             if (!player.isOnline()
                     || !firing.contains(id)
@@ -85,8 +88,14 @@ public class AK implements Listener {
                 task.cancel();
                 return;
             }
+            long now = System.currentTimeMillis();
+            Long prev = lastShotMs.get(id);
+            if (prev != null && (now - prev) < MIN_SHOT_MS) {
+                return;
+            }
+            lastShotMs.put(id, now);
             shoot(player);
-        }, null, 1L, FIRE_INTERVAL);
+        }, () -> firing.remove(id), 1L, FIRE_INTERVAL);
     }
 
     private void stopFiring(Player player) {
@@ -95,7 +104,9 @@ public class AK implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        firing.remove(event.getPlayer().getUniqueId());
+        UUID id = event.getPlayer().getUniqueId();
+        firing.remove(id);
+        lastShotMs.remove(id);
     }
 
     private void shoot(Player player) {
@@ -108,7 +119,8 @@ public class AK implements Listener {
                 (Math.random() - 0.5) * SPREAD
         )).normalize();
 
-        Location spawn = eye.clone().add(dir.clone().multiply(1.2));
+        Location spawn = GunUtil.safeBulletSpawn(eye, dir, 1.2);
+        if (spawn == null) return;
 
         Arrow bullet = player.getWorld().spawnArrow(spawn, dir, (float) BULLET_SPEED, 0f);
         bullet.setGravity(false);
@@ -116,12 +128,9 @@ public class AK implements Listener {
         bullet.setDamage(DAMAGE);
         bullet.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
         bullet.getPersistentDataContainer().set(akKey, PersistentDataType.BYTE, (byte) 1);
+        GunUtil.scheduleBulletCleanup(plugin, bullet, 60L);
 
-        player.getWorld().playSound(
-                player.getLocation(),
-                org.bukkit.Sound.ENTITY_FIREWORK_ROCKET_BLAST,
-                0.6f, 1.6f
-        );
+        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_BLAST, 0.6f, 1.6f);
     }
 
     @EventHandler
