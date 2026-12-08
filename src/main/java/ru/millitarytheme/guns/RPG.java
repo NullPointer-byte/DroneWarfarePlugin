@@ -96,8 +96,13 @@ public class RPG implements Listener {
         if (ProtectHook.canExplode(hitLoc, shooter)) {
             hitLoc.getWorld().createExplosion(hitLoc, 4.0f, false, false, shooter);
         }
-        ExplosionUtil.makeCrater(plugin, hitLoc, RADIUS, 0, RPG_TAG, shooter, projectile);
+        ExplosionUtil.makeCrater(plugin, hitLoc, RADIUS, 0, RPG_TAG, shooter, null);
 
         projectile.remove();
+    }
+
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+        lastShotMs.remove(event.getPlayer().getUniqueId());
     }
 }
