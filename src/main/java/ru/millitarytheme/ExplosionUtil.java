@@ -1,7 +1,5 @@
 package ru.millitarytheme;
 
-import org.bukkit.Bukkit;
-import org.bukkit.ExplosionResult;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -9,12 +7,11 @@ import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.event.entity.EntityExplodeEvent;
 
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.Set;
 import java.util.logging.Level;
@@ -89,25 +86,9 @@ public final class ExplosionUtil {
             int chunkZ = (int) chunkKey;
             List<int[]> coords = entry.getValue();
 
-            Bukkit.getRegionScheduler().execute(plugin, world, chunkX, chunkZ, () -> {
-                List<Block> blocks = new ArrayList<>();
+            org.bukkit.Bukkit.getRegionScheduler().execute(plugin, world, chunkX, chunkZ, () -> {
                 for (int[] c : coords) {
                     Block block = world.getBlockAt(c[0], c[1], c[2]);
-                    Material type = block.getType();
-                    if (type.isAir() || PROTECTED_BLOCKS.contains(type)) continue;
-                    if (!ProtectHook.canExplode(block.getLocation(), sourcePlayer)) continue;
-                    blocks.add(block);
-                }
-                if (blocks.isEmpty()) return;
-
-                if (sourceEntity != null) {
-                    EntityExplodeEvent explodeEvent = new EntityExplodeEvent(
-                            sourceEntity, center, blocks, (float) radius, ExplosionResult.DESTROY);
-                    Bukkit.getPluginManager().callEvent(explodeEvent);
-                    if (explodeEvent.isCancelled()) return;
-                }
-
-                for (Block block : blocks) {
                     Material type = block.getType();
                     if (type.isAir() || PROTECTED_BLOCKS.contains(type)) continue;
                     if (!ProtectHook.canExplode(block.getLocation(), sourcePlayer)) continue;
