@@ -132,7 +132,7 @@ public class PredatorBomb {
     }
 
     public void makeBomb(Location center) {
-        ExplosionUtil.makeCrater(plugin, center, 18, 2, "#Drone", owner, arrow);
+        ExplosionUtil.makeCrater(plugin, center, 18, 2, "#Drone", owner, null);
     }
 
     private void createDustWave(Location center) {
@@ -152,11 +152,15 @@ public class PredatorBomb {
             arrow.remove();
         }
         if (tnt != null && !tnt.isDead()) {
-            tnt.getScheduler().execute(plugin, () -> {
-                if (!tnt.isDead()) {
-                    tnt.remove();
-                }
-            }, null, 1L);
+            if (plugin.isEnabled()) {
+                tnt.getScheduler().execute(plugin, () -> {
+                    if (!tnt.isDead()) {
+                        tnt.remove();
+                    }
+                }, null, 1L);
+            } else {
+                tnt.remove();
+            }
         }
     }
 
