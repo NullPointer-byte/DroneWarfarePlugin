@@ -3,6 +3,7 @@ package ru.millitarytheme.guns;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -19,7 +20,7 @@ public class Sniper implements Listener {
 
     private static final double BULLET_SPEED = 10.0;
     private static final double DAMAGE = 9.0;
-    private static final int COOLDOWN_TICKS = 45; // ~2.25 сек
+    private static final int COOLDOWN_TICKS = 45;
 
     private final NamespacedKey sniperKey;
     private final NamespacedKey modelKey;
@@ -49,24 +50,22 @@ public class Sniper implements Listener {
         return meta != null && meta.getPersistentDataContainer().has(sniperKey, PersistentDataType.BYTE);
     }
 
-    // Теперь можно нормально целиться — стреляем только при отпускании тетивы
     @EventHandler
     public void onShootBow(EntityShootBowEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
         ItemStack bow = event.getBow();
         if (bow == null || !isSniper(bow)) return;
 
-        // Отменяем ванильную стрелу
         event.setCancelled(true);
 
-        // Кулдаун
         if (player.hasCooldown(Material.BOW)) return;
-        player.setCooldown(Material.BOW, COOLDOWN_TICKS);
 
-        // Своя быстрая пуля
         Location eye = player.getEyeLocation();
         Vector dir = eye.getDirection().normalize();
-        Location spawn = eye.clone().add(dir.clone().multiply(1.4));
+        Location spawn = GunUtil.safeBulletSpawn(eye, dir, 1.4);
+        if (spawn == null) return;
+
+        player.setCooldown(Material.BOW, COOLDOWN_TICKS);
 
         Arrow bullet = player.getWorld().spawnArrow(spawn, dir, (float) BULLET_SPEED, 0f);
         bullet.setGravity(false);
@@ -74,12 +73,9 @@ public class Sniper implements Listener {
         bullet.setDamage(DAMAGE);
         bullet.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
         bullet.getPersistentDataContainer().set(sniperKey, PersistentDataType.BYTE, (byte) 1);
+        GunUtil.scheduleBulletCleanup(plugin, bullet, 80L);
 
-        player.getWorld().playSound(
-                player.getLocation(),
-                org.bukkit.Sound.ENTITY_LIGHTNING_BOLT_THUNDER,
-                0.55f, 1.85f
-        );
+        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.55f, 1.85f);
     }
 
     @EventHandler
