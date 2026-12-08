@@ -3,14 +3,15 @@ package ru.millitarytheme.guns;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.block.Action;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -40,7 +41,7 @@ public class Shotgun implements Listener {
         ItemMeta meta = bow.getItemMeta();
         if (meta != null) {
             meta.setDisplayName("§cДробовик");
-            meta.setItemModel(modelKey); // ← кастомная модель
+            meta.setItemModel(modelKey);
             meta.getPersistentDataContainer().set(shotgunKey, PersistentDataType.BYTE, (byte) 1);
             bow.setItemMeta(meta);
         }
@@ -64,7 +65,6 @@ public class Shotgun implements Listener {
         if (!isShotgun(item)) return;
 
         event.setCancelled(true);
-
         if (player.hasCooldown(item.getType())) return;
 
         shoot(player);
@@ -82,22 +82,19 @@ public class Shotgun implements Listener {
                     (Math.random() - 0.5) * SPREAD
             )).normalize();
 
-            Location spawn = eye.clone().add(dir.clone().multiply(1.0));
+            Location spawn = GunUtil.safeBulletSpawn(eye, dir, 1.0);
+            if (spawn == null) continue;
 
-            Arrow pellet = player.getWorld().spawnArrow(
-                    spawn, dir, (float) BULLET_SPEED, 0f
-            );
+            Arrow pellet = player.getWorld().spawnArrow(spawn, dir, (float) BULLET_SPEED, 0f);
             pellet.setGravity(false);
             pellet.setShooter(player);
             pellet.setDamage(DAMAGE);
             pellet.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
-            pellet.getPersistentDataContainer()
-                    .set(shotgunKey, PersistentDataType.BYTE, (byte) 1);
+            pellet.getPersistentDataContainer().set(shotgunKey, PersistentDataType.BYTE, (byte) 1);
+            GunUtil.scheduleBulletCleanup(plugin, pellet, 40L);
         }
 
-        player.getWorld().playSound(
-                player.getLocation(), org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.4f
-        );
+        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.4f);
     }
 
     @EventHandler
