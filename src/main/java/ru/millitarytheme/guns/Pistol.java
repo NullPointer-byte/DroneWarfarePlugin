@@ -36,7 +36,7 @@ public class Pistol implements Listener {
         ItemMeta meta = bow.getItemMeta();
         if (meta != null) {
             meta.setDisplayName("§eПистолет");
-            meta.setItemModel(modelKey); // ← кастомная модель
+            meta.setItemModel(modelKey);
             meta.getPersistentDataContainer().set(pistolKey, PersistentDataType.BYTE, (byte) 1);
             bow.setItemMeta(meta);
         }
@@ -56,21 +56,16 @@ public class Pistol implements Listener {
 
         Location eye = player.getEyeLocation();
         Vector dir = eye.getDirection().normalize();
-        Location spawn = eye.clone().add(dir.clone().multiply(1.0));
+        Location spawn = GunUtil.safeBulletSpawn(eye, dir, 1.0);
+        if (spawn == null) return;
 
-        Arrow bullet = player.getWorld().spawnArrow(
-                spawn,
-                dir,
-                (float) BULLET_SPEED,
-                0f
-        );
+        Arrow bullet = player.getWorld().spawnArrow(spawn, dir, (float) BULLET_SPEED, 0f);
         bullet.setGravity(false);
         bullet.setShooter(player);
         bullet.setDamage(DAMAGE);
         bullet.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
-
-        bullet.getPersistentDataContainer()
-                .set(pistolKey, PersistentDataType.BYTE, (byte) 1);
+        bullet.getPersistentDataContainer().set(pistolKey, PersistentDataType.BYTE, (byte) 1);
+        GunUtil.scheduleBulletCleanup(plugin, bullet, 60L);
     }
 
     @EventHandler
